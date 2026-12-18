@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><style>
+body{font-family:system-ui,sans-serif;margin:0;background:#faf6f1;color:#3b2a1e}
+header{background:#6f4e37;color:#fff;padding:14px 16px;font-size:20px;font-weight:700}
+.tabs{display:flex}.tabs button{flex:1;padding:12px;border:0;background:#e8dccf;font-size:16px}
+.tabs .on{background:#faf6f1;font-weight:700}
+.wrap{padding:14px}
+.mon{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
+.mon b{display:block;font-size:17px}.mon small{color:#8a6f5a;font-size:15px}
+.sl{display:flex;align-items:center;gap:10px}
+.sl button{width:38px;height:38px;border-radius:50%;border:0;background:#6f4e37;color:#fff;font-size:22px}
+.sl span{min-width:22px;text-align:center;font-size:18px;font-weight:700}
+.big{width:100%;padding:15px;border:0;border-radius:12px;background:#2e7d32;color:#fff;font-size:18px;font-weight:700;margin-top:8px}
+select,input{width:100%;padding:12px;font-size:17px;border-radius:10px;border:1px solid #cbb;box-sizing:border-box;margin-bottom:12px;background:#fff}
+#msg{margin-top:14px;font-weight:600;text-align:center}
+</style></head><body>
+<header>☕ Order quán</header>
+<div id="app" class="wrap">
+  <input id="pin" type="password" inputmode="numeric" placeholder="Nhập mã PIN">
+  <button class="big" onclick="vao()">Vào</button><div id="msg"></div>
+</div>
+<script>
+var PIN = '', D, NV = '', gio = {};
+function $(id) { return document.getElementById(id); }
+function vnd(n) { return n.toLocaleString('vi-VN') + 'đ'; }
+function loi(e) { $('msg').textContent = '⚠️ ' + e.message; }
+function vao() {
+  PIN = $('pin').value;
+  google.script.run.withSuccessHandler(function (d) { D = d; NV = d.nv[0]; veOrder(); }).withFailureHandler(loi).layDuLieu(PIN);
+}
+function khung(tab, html) {
+  $('app').className = '';
+  $('app').innerHTML = '<div class="tabs"><button class="' + (tab == 'o' ? 'on' : '') + '" onclick="veOrder()">Order</button>'
+    + '<button class="' + (tab == 'c' ? 'on' : '') + '" onclick="veCong()">Chấm công</button></div>'
+    + '<div class="wrap"><select id="nv" onchange="NV=this.value">'
+    + D.nv.map(function (n) { return '<option' + (n == NV ? ' selected' : '') + '>' + n + '</option>'; }).join('')
+    + '</select>' + html + '<div id="msg"></div></div>';
+}
+function tong() { return D.menu.reduce(function (s, m) { return s + (gio[m.ten] || 0) * m.gia; }, 0); }
+function veOrder() {
+  khung('o', D.menu.map(function (m, i) {
+    return '<div class="mon"><div><b>' + m.ten + '</b><small>' + vnd(m.gia) + '</small></div><div class="sl">'
+      + '<button onclick="doi(' + i + ',-1)">−</button><span id="s' + i + '">' + (gio[m.ten] || 0) + '</span>'
+      + '<button onclick="doi(' + i + ',1)">+</button></div></div>';
+  }).join('') + '<button class="big" id="gui" onclick="gui()">Gửi order · <span id="tong">' + vnd(tong()) + '</span></button>');
+}
+function doi(i, d) {
+  var t = D.menu[i].ten;
+  gio[t] = Math.max(0, (gio[t] || 0) + d);
+  $('s' + i).textContent = gio[t];
+  $('tong').textContent = vnd(tong());
+}
+function gui() {
+  $('gui').disabled = true;
+  google.script.run.withSuccessHandler(function (t) { gio = {}; veOrder(); $('msg').textContent = '✅ Đã ghi order ' + vnd(t); })
+    .withFailureHandler(function (e) { $('gui').disabled = false; loi(e); }).datMon(PIN, NV, gio);
+}
+function veCong() {
+  khung('c', '<button class="big" onclick="cong(\'vao\')">🟢 Vào ca</button>'
+    + '<button class="big" style="background:#c62828" onclick="cong(\'ra\')">🔴 Ra ca</button>');
+}
+function cong(l) {
+  google.script.run.withSuccessHandler(function (m) { $('msg').textContent = '✅ ' + m; }).withFailureHandler(loi).chamCong(PIN, NV, l);
+}
+</script></body></html>
